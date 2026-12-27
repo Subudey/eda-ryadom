@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Еда рядом — локальный фудшеринг Москвы</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-emerald-200 selection:text-emerald-950">
+
+<!-- Уведомления (toast) -->
+<div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+<!-- Шапка -->
+<header class="bg-emerald-700 text-white shadow-md sticky top-0 z-30 border-b border-emerald-800/40">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 cursor-pointer group" onclick="showTab('catalog')">
+            <span class="text-2xl bg-white/15 w-10 h-10 rounded-xl flex items-center justify-center group-hover:scale-105 transition">🥗</span>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-lg leading-tight tracking-tight">Еда рядом</h1>
+                    <span class="hidden sm:inline-block text-[10px] uppercase tracking-wider bg-emerald-900/60 text-emerald-100 px-2 py-0.5 rounded-full font-semibold">MVP</span>
+                </div>
+                <p class="text-xs text-emerald-100">Локальный фудшеринг • г. Москва</p>
+            </div>
+        </div>
+
+        <nav class="flex flex-wrap items-center gap-2 text-sm">
+            <button id="nav-catalog" onclick="showTab('catalog')" class="px-3 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 transition font-medium">Витрина лотов</button>
+            <button id="nav-user" onclick="showTab('user-cabinet')" class="hidden px-3 py-1.5 rounded-lg bg-emerald-800/60 hover:bg-emerald-800 transition">Мои брони</button>
+            <button id="nav-biz" onclick="showTab('biz-cabinet')" class="hidden px-3 py-1.5 rounded-lg bg-emerald-800/60 hover:bg-emerald-800 transition">Кабинет заведения</button>
+            <button id="nav-mod" onclick="showTab('mod-cabinet')" class="hidden px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 transition font-semibold">Модерация</button>
+            <button id="nav-auth" onclick="openAuthModal()" class="px-3.5 py-1.5 rounded-lg bg-white text-emerald-800 font-semibold hover:bg-emerald-50 transition shadow-sm">Войти / Демо-роли</button>
+            <div id="user-badge" class="hidden items-center gap-2.5 bg-emerald-900/70 border border-emerald-600/40 px-3 py-1.5 rounded-lg">
+                <span id="user-role-pill" class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white"></span>
+                <span id="user-name-label" class="font-medium text-xs"></span>
+                <button onclick="logout()" class="text-xs text-emerald-200 hover:text-white underline ml-1">Выйти</button>
+            </div>
+        </nav>
+    </div>
+</header>
+
+<!-- Инфо-баннер для защиты -->
+<div class="bg-emerald-50/90 border-b border-emerald-200/80 text-emerald-900 text-xs py-2 px-4">
+    <div class="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-2">
+        <span class="text-emerald-800/90">Бережная передача свежих порций рядом с домом и учёбой — без пищевых отходов и лишних посредников.</span>
+        <button onclick="openAuthModal()" class="underline font-semibold text-emerald-700 hover:text-emerald-900 shrink-0">Быстрый вход в тестовые аккаунты →</button>
+    </div>
+</div>
+
+<!-- Основной контент -->
+<main class="max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
+
+    <!-- ВКЛАДКА 1: ВИТРИНА ЛОТОВ -->
+    <section id="tab-catalog">
+        <!-- Hero-блок -->
+        <div class="bg-gradient-to-r from-emerald-700 via-emerald-700 to-teal-700 text-white rounded-2xl p-5 sm:p-6 mb-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="space-y-1.5 max-w-2xl">
+                <span class="inline-block text-[11px] font-semibold bg-white/15 text-emerald-50 px-2.5 py-0.5 rounded-full">Районы Москвы и МО • Выдача по 6-значному коду и QR</span>
+                <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Свежие лоты от кафе и пекарен рядом с вами</h2>
+                <p class="text-xs sm:text-sm text-emerald-100 leading-relaxed">Бронируйте порции в удобное окно выдачи бесплатно или со скидкой, указывайте состав и аллергены в карточках и контролируйте качество через модерацию.</p>
+            </div>
+            <div class="flex sm:flex-row md:flex-col items-start md:items-end justify-between gap-2 shrink-0 bg-white/10 rounded-xl p-3.5 border border-white/15">
+                <div class="text-left md:text-right">
+                    <div class="text-[11px] text-emerald-100">Активных лотов сейчас</div>
+                    <div id="lots-counter" class="text-2xl font-extrabold leading-tight">—</div>
+                </div>
+                <button onclick="filterOnlyFreeShortcut()" class="text-xs bg-white text-emerald-800 hover:bg-emerald-50 font-semibold px-3 py-1.5 rounded-lg transition">
+                    Показать 0 ₽
+                </button>
+            </div>
+        </div>
+
+        <!-- Фильтры -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 mb-6">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Район Москвы</label>
+                    <select id="filter-district" onchange="loadLots()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                        <option value="ALL">Все районы</option>
+                        <option value="САО (Сокол / Аэропорт)">САО (Сокол / Аэропорт)</option>
+                        <option value="САО (Войковская)">САО (Войковская)</option>
+                        <option value="ЦАО">ЦАО</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Максимальная цена (₽)</label>
+                    <input type="number" min="0" id="filter-price" oninput="loadLots()" placeholder="Например, 150" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                </div>
+                <div class="flex items-center h-10">
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm select-none">
+                        <input type="checkbox" id="filter-free" onchange="loadLots()" class="rounded text-emerald-600 w-4 h-4 focus:ring-emerald-500">
+                        <span class="font-medium text-emerald-700">Только безвозмездно (0 ₽)</span>
+                    </label>
+                </div>
+                <div>
+                    <button onclick="resetFilters()" class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition">Сбросить фильтры</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="lots-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- ВКЛАДКА 2: КАБИНЕТ ПОЛЬЗОВАТЕЛЯ -->
+    <section id="tab-user-cabinet" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+                <h2 class="text-xl font-bold text-slate-900">Мои бронирования</h2>
+                <p class="text-xs text-slate-500">Покажите QR-код или назовите 6-значный код сотруднику заведения в указанное окно выдачи.</p>
+            </div>
+            <button onclick="showTab('catalog')" class="text-xs font-semibold text-emerald-700 hover:underline">+ Найти новые лоты</button>
+        </div>
+        <div id="my-bookings-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ВКЛАДКА 3: КАБИНЕТ ЗАВЕДЕНИЯ -->
+    <section id="tab-biz-cabinet" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Подтверждение выдачи -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <h3 class="font-bold text-lg mb-1">Выдача заказа по коду</h3>
+                <p class="text-xs text-slate-500 mb-4">Введите 6-значный код, который назвал получатель или показал на экране при визите в заведение.</p>
+                <div class="flex gap-2">
+                    <input type="text" id="confirm-code-input" maxlength="6" placeholder="123456" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-lg font-mono tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    <button onclick="confirmPickup()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium text-sm transition shrink-0">Выдать</button>
+                </div>
+                <div class="mt-6 pt-4 border-t border-slate-100">
+                    <h4 class="font-semibold text-sm mb-2">История бронирований заведения</h4>
+                    <div id="biz-bookings-list" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+                </div>
+            </div>
+
+            <!-- Создание лота -->
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <h3 class="font-bold text-lg mb-1">Опубликовать новый лот</h3>
+                <p class="text-xs text-slate-500 mb-4">Обязательно укажите состав, аллергены, срок годности и время выдачи для безопасной передачи.</p>
+                <form onsubmit="createLot(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Название лота *</label>
+                        <input required id="lot-title" placeholder="Например: Набор сэндвичей и круассанов" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Описание *</label>
+                        <input required id="lot-desc" placeholder="Свежая продукция вечернего списания в индивидуальной упаковке" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Состав *</label>
+                        <input required id="lot-ingr" placeholder="Хлеб тостовый, сыр, ветчина, салат" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Аллергены *</label>
+                        <input required id="lot-allerg" placeholder="Глютен, лактоза" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Количество порций *</label>
+                        <input required type="number" min="1" id="lot-portions" value="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Цена в ₽ (0 = безвозмездно) *</label>
+                        <input required type="number" min="0" id="lot-price" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Окно выдачи *</label>
+                        <input required id="lot-window" value="20:30 – 21:45" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Срок «употребить до» *</label>
+                        <input required id="lot-expires" value="27.11.2026 12:00" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    </div>
+                    <div class="sm:col-span-2 pt-2">
+                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg font-medium transition">Опубликовать лот на витрине</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-bold text-lg mb-3">Лоты нашего заведения</h3>
+            <div id="biz-lots-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+    </section>
+
+    <!-- ВКЛАДКА 4: КАБИНЕТ МОДЕРАТОРА -->
+    <section id="tab-mod-cabinet" class="hidden space-y-6">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h2 class="text-xl font-bold mb-1">Панель модератора платформы</h2>
+            <p class="text-xs text-slate-500 mb-4">Контроль соблюдения регламента безопасной передачи еды и обработка жалоб пользователей.</p>
+            <h3 class="font-semibold text-base mb-3">Поступившие жалобы</h3>
+            <div id="mod-complaints-list" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-semibold text-base mb-3">Все лоты на платформе</h3>
+            <div id="mod-lots-list" class="space-y-2 text-sm"></div>
+        </div>
+    </section>
+
+</main>
+
+<!-- Подвал -->
+<footer class="bg-slate-900 text-slate-300 text-xs py-6 px-4 mt-12 border-t border-slate-800">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between gap-4">
+        <div>
+            <p class="font-semibold text-white">Проект «Еда рядом» — MVP веб-платформы локального фудшеринга</p>
+            <p class="text-slate-400 mt-1">Отсутствие избыточного сбора персональных данных • Локальный сценарий г. Москва</p>
+        </div>
+        <div class="text-slate-400 sm:text-right">
+            <p class="text-slate-200 font-medium">Команда 404Solutions • ФИИТ ТОП IT МАИ</p>
+            <p class="mt-1">Учебный прототип • 2026 г.</p>
+        </div>
+    </div>
+</footer>
+
+<!-- Модальное окно авторизации / демо-входа -->
+<div id="auth-modal" class="hidden fixed inset-0 bg-slate-950/55 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h3 class="font-bold text-lg text-slate-900">Вход в систему</h3>
+                <p class="text-xs text-slate-500">Выберите демонстрационную роль или введите данные</p>
+            </div>
+            <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mb-4">
+            <p class="text-xs font-semibold text-emerald-950 mb-2.5">Быстрый вход в 1 клик (для демонстрации MVP):</p>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+                <button onclick="quickLogin('student@mai.ru', '123456')" class="bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-950 py-2 px-2 rounded-lg font-medium transition">👤 Пользователь</button>
+                <button onclick="quickLogin('bakery@eda.ru', '123456')" class="bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-950 py-2 px-2 rounded-lg font-medium transition">🥐 Заведение</button>
+                <button onclick="quickLogin('mod@eda.ru', '123456')" class="bg-white border border-amber-300 hover:bg-amber-100 text-amber-950 py-2 px-2 rounded-lg font-medium transition">🛡️ Модератор</button>
+            </div>
+        </div>
+
+        <form onsubmit="handleLogin(event)" class="space-y-3 text-sm">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Email</label>
+                <input required type="email" id="login-email" placeholder="student@mai.ru" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Пароль</label>
+                <input required type="password" id="login-pass" placeholder="123456" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+            </div>
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg font-semibold transition">Войти</button>
+        </form>
+    </div>
+</div>
+
+<!-- Модальное окно жалобы -->
+<div id="complaint-modal" class="hidden fixed inset-0 bg-slate-950/55 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+        <div class="flex justify-between items-center mb-2">
+            <h3 class="font-bold text-lg text-slate-900">Жалоба на лот</h3>
+            <button onclick="closeComplaintModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">Укажите нарушение регламента (например: не указан состав, истёк срок годности, закрыто заведение).</p>
+        <input type="hidden" id="complaint-lot-id">
+        <textarea id="complaint-reason" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500" placeholder="Опишите проблему..."></textarea>
+        <div class="flex gap-2">
+            <button onclick="closeComplaintModal()" class="w-1/3 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-lg text-sm font-medium transition">Отмена</button>
+            <button onclick="submitComplaint()" class="w-2/3 bg-rose-600 hover:bg-rose-700 text-white py-2 rounded-lg text-sm font-semibold transition">Отправить модератору</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentUser = null;
+let authToken = null;
+
+try {
+    authToken = localStorage.getItem('eda_token') || null;
+} catch (_) {
+    authToken = null;
+}
+
+function saveToken(token) {
+    authToken = token;
+    try {
+        if (token) localStorage.setItem('eda_token', token);
+        else localStorage.removeItem('eda_token');
+    } catch (_) {}
+}
+
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+    };
+    toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm shadow-lg animate-fade-in whitespace-pre-line ${styles[type] || styles.info}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 200);
+    }, 3600);
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function api(url, method = 'GET', body = null) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(url, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : null
+    });
+    let data = {};
+    try {
+        data = await res.json();
+    } catch (_) {
+        data = {};
+    }
+    if (!res.ok) throw new Error(data.detail || 'Ошибка запроса');
+    return data;
+}
+
+async function init() {
+    if (authToken) {
+        try {
+            currentUser = await api('/api/me');
+        } catch (_) {
+            saveToken(null);
+            currentUser = null;
+        }
+    }
+    updateNav();
+    loadLots();
+}
+
+function updateNav() {
+    const isAuth = !!currentUser;
+    document.getElementById('nav-auth').classList.toggle('hidden', isAuth);
+    document.getElementById('user-badge').classList.toggle('hidden', !isAuth);
+    document.getElementById('user-badge').classList.toggle('flex', isAuth);
+
+    document.getElementById('nav-user').classList.toggle('hidden', !(isAuth && currentUser.role === 'user'));
+    document.getElementById('nav-biz').classList.toggle('hidden', !(isAuth && currentUser.role === 'business'));
+    document.getElementById('nav-mod').classList.toggle('hidden', !(isAuth && currentUser.role === 'moderator'));
+
+    if (isAuth) {
+        const roleLabels = {
+            user: 'Пользователь',
+            business: 'Заведение',
+            moderator: 'Модератор'
+        };
+        document.getElementById('user-role-pill').textContent = roleLabels[currentUser.role] || currentUser.role;
+        document.getElementById('user-name-label').textContent = currentUser.name;
+    }
+}
+
+function showTab(tabName) {
+    ['catalog', 'user-cabinet', 'biz-cabinet', 'mod-cabinet'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+    });
+    document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+    if (tabName === 'catalog') loadLots();
+    if (tabName === 'user-cabinet') loadMyBookings();
+    if (tabName === 'biz-cabinet') loadBizDashboard();
+    if (tabName === 'mod-cabinet') loadModDashboard();
+}
+
+function openAuthModal() { document.getElementById('auth-modal').classList.remove('hidden'); }
+function closeAuthModal() { document.getElementById('auth-modal').classList.add('hidden'); }
+
+async function quickLogin(email, password) {
+    try {
+        const res = await api('/api/login', 'POST', { email, password });
+        saveToken(res.token);
+        currentUser = await api('/api/me');
+        updateNav();
+        closeAuthModal();
+        showToast(`Вход выполнен: ${currentUser.name}`, 'success');
+        if (currentUser.role === 'business') showTab('biz-cabinet');
+        else if (currentUser.role === 'moderator') showTab('mod-cabinet');
+        else showTab('catalog');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function handleLogin(e) {
+    e.preventDefault();
+    await quickLogin(document.getElementById('login-email').value, document.getElementById('login-pass').value);
+}
+
+function logout() {
+    saveToken(null);
+    currentUser = null;
+    updateNav();
+    showToast('Вы вышли из аккаунта', 'info');
+    showTab('catalog');
+}
+
+function filterOnlyFreeShortcut() {
+    document.getElementById('filter-free').checked = true;
+    loadLots();
+}
+
+function resetFilters() {
+    document.getElementById('filter-district').value = 'ALL';
+    document.getElementById('filter-price').value = '';
+    document.getElementById('filter-free').checked = false;
+    loadLots();
+}
+
+async function loadLots() {
+    const district = document.getElementById('filter-district').value;
+    const maxPrice = document.getElementById('filter-price').value;
+    const onlyFree = document.getElementById('filter-free').checked;
+
+    const params = new URLSearchParams();
+    if (district !== 'ALL') params.append('district', district);
+    if (maxPrice !== '') params.append('max_price', maxPrice);
+    if (onlyFree) params.append('only_free', 'true');
+
+    try {
+        const lots = await api(`/api/lots?${params.toString()}`);
+        const grid = document.getElementById('lots-grid');
+        const counter = document.getElementById('lots-counter');
+        if (counter) counter.textContent = lots.length;
+
+        if (lots.length === 0) {
+            grid.innerHTML = `
+                <div class="col-span-full bg-white border border-dashed border-slate-300 rounded-2xl text-center py-12 px-4">
+                    <p class="text-slate-600 font-medium mb-1">По выбранным фильтрам активных лотов пока нет</p>
+                    <p class="text-xs text-slate-400 mb-4">Попробуйте изменить район, лимит цены или сбросить фильтры.</p>
+                    <button onclick="resetFilters()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition">Сбросить фильтры</button>
+                </div>`;
+            return;
+        }
+
+        grid.innerHTML = lots.map(lot => {
+            const isFree = lot.price === 0;
+            const priceBadge = isFree
+                ? `<span class="bg-emerald-100 text-emerald-800 font-bold px-2.5 py-1 rounded-full text-xs shrink-0">Безвозмездно (0 ₽)</span>`
+                : `<span class="bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-full text-xs shrink-0">${escapeHtml(lot.price)} ₽</span>`;
+
+            const outOfStock = lot.portions_left <= 0;
+
+            return `
+            <div class="bg-white rounded-2xl shadow-sm hover:shadow-md border border-slate-200/90 p-5 flex flex-col justify-between transition">
+                <div>
+                    <div class="flex justify-between items-start gap-2 mb-2">
+                        <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">${escapeHtml(lot.venue_name)}</span>
+                        ${priceBadge}
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 mb-1 leading-snug">${escapeHtml(lot.title)}</h3>
+                    <p class="text-xs text-slate-600 mb-3 leading-relaxed">${escapeHtml(lot.description)}</p>
+
+                    <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1 mb-3 border border-slate-200/70">
+                        <p><span class="text-slate-500">📍 Адрес:</span> ${escapeHtml(lot.district)}, ${escapeHtml(lot.address)}</p>
+                        <p><span class="text-slate-500">🕒 Выдача:</span> <b class="text-slate-800">${escapeHtml(lot.pickup_window)}</b></p>
+                        <p><span class="text-slate-500">⏳ Годен до:</span> ${escapeHtml(lot.expires_at)}</p>
+                        <p><span class="text-slate-500">🧾 Состав:</span> ${escapeHtml(lot.ingredients)}</p>
+                        <p><span class="text-slate-500">⚠️ Аллергены:</span> ${escapeHtml(lot.allergens)}</p>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-slate-600">Осталось: <b class="text-slate-900">${escapeHtml(lot.portions_left)}</b> из ${escapeHtml(lot.portions_total)}</span>
+                    <div class="flex gap-1.5">
+                        <button onclick="openComplaintModal(${lot.id})" title="Пожаловаться на лот" class="px-2.5 py-1.5 text-xs text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 rounded-lg transition">⚠️</button>
+                        <button ${outOfStock ? 'disabled' : ''} onclick="bookLot(${lot.id})" class="px-3.5 py-1.5 ${outOfStock ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} text-xs font-semibold rounded-lg transition">
+                            ${outOfStock ? 'Разобрано' : 'Забронировать'}
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function bookLot(lotId) {
+    if (!currentUser) {
+        openAuthModal();
+        return;
+    }
+    if (currentUser.role !== 'user') {
+        showToast('Для бронирования порции войдите под ролью «Пользователь».', 'error');
+        return;
+    }
+    try {
+        const res = await api(`/api/lots/${lotId}/book`, 'POST');
+        showToast(`Порция забронирована!\nКод выдачи: ${res.code}`, 'success');
+        showTab('user-cabinet');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function loadMyBookings() {
+    try {
+        const list = await api('/api/my-bookings');
+        const container = document.getElementById('my-bookings-list');
+        if (list.length === 0) {
+            container.innerHTML = `<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">У вас пока нет бронирований. Перейдите на витрину, чтобы выбрать лот.</div>`;
+            return;
+        }
+        const statusMap = {
+            created: `<span class="bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">Ожидает выдачи</span>`,
+            issued: `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">Выдано</span>`,
+            cancelled: `<span class="bg-slate-200 text-slate-600 px-2.5 py-0.5 rounded-full text-xs font-semibold">Отменено</span>`
+        };
+        container.innerHTML = list.map(b => {
+            const safeCode = escapeHtml(b.code);
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=EDARYADOM-${encodeURIComponent(b.code)}`;
+            return `
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex justify-between items-center gap-4">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        ${statusMap[b.status] || `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-xs">${escapeHtml(b.status)}</span>`}
+                        <span class="text-xs text-slate-400">${escapeHtml(b.created_at)}</span>
+                    </div>
+                    <h4 class="font-bold text-sm text-slate-900">${escapeHtml(b.title)}</h4>
+                    <p class="text-xs text-slate-600">${escapeHtml(b.venue_name)} (${escapeHtml(b.address)})</p>
+                    <p class="text-xs text-slate-600">Окно выдачи: <b>${escapeHtml(b.pickup_window)}</b> • Цена: <b>${b.price === 0 ? '0 ₽' : escapeHtml(b.price) + ' ₽'}</b></p>
+                    ${b.status === 'created' ? `<button onclick="cancelBooking(${b.id})" class="mt-2 text-xs text-rose-600 hover:underline font-medium">Отменить бронь</button>` : ''}
+                </div>
+                ${b.status === 'created' ? `
+                <div class="text-center bg-slate-50 p-2.5 rounded-xl border border-slate-200 shrink-0">
+                    <img src="${qrUrl}" alt="QR" class="w-16 h-16 mx-auto mb-1 rounded">
+                    <div class="font-mono font-bold text-base tracking-wider text-emerald-800">${safeCode}</div>
+                    <div class="text-[10px] text-slate-400">Код выдачи</div>
+                </div>` : ''}
+            </div>`;
+        }).join('');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function cancelBooking(id) {
+    if (!confirm('Отменить бронирование? Порция вернётся на витрину.')) return;
+    try {
+        await api(`/api/bookings/${id}/cancel`, 'POST');
+        showToast('Бронирование отменено, порция возвращена на витрину', 'info');
+        loadMyBookings();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function loadBizDashboard() {
+    try {
+        const data = await api('/api/business/dashboard');
+        const lotStatusMap = {
+            active: `<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Активен</span>`,
+            closed: `<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Закрыт</span>`,
+            blocked: `<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Заблокирован</span>`
+        };
+        const lotsEl = document.getElementById('biz-lots-list');
+        lotsEl.innerHTML = data.lots.length === 0
+            ? '<p class="text-xs text-slate-400">У заведения пока нет опубликованных лотов.</p>'
+            : data.lots.map(l => `
+            <div class="p-4 border border-slate-200 rounded-xl flex justify-between items-start gap-3">
+                <div>
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        ${lotStatusMap[l.status] || `<span class="text-xs px-2 py-0.5 rounded bg-slate-100">${escapeHtml(l.status)}</span>`}
+                        <span class="text-xs text-slate-500">Остаток: <b>${escapeHtml(l.portions_left)}</b>/${escapeHtml(l.portions_total)}</span>
+                    </div>
+                    <h4 class="font-bold text-sm text-slate-900">${escapeHtml(l.title)}</h4>
+                    <p class="text-xs text-slate-500 mt-0.5">Цена: ${escapeHtml(l.price)} ₽ • Выдача: ${escapeHtml(l.pickup_window)}</p>
+                </div>
+                ${l.status === 'active' ? `<button onclick="closeBizLot(${l.id})" class="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition shrink-0">Закрыть лот</button>` : ''}
+            </div>
+        `).join('');
+
+        const bookingStatusText = {
+            created: 'Ожидает выдачи',
+            issued: 'Выдано',
+            cancelled: 'Отменено'
+        };
+        const bEl = document.getElementById('biz-bookings-list');
+        bEl.innerHTML = data.bookings.length === 0
+            ? '<p class="text-slate-400">Бронирований пока нет</p>'
+            : data.bookings.map(b => `
+            <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-100 flex justify-between items-center gap-2">
+                <span><b class="font-mono text-emerald-800">${escapeHtml(b.code)}</b> — ${escapeHtml(b.title)} (${escapeHtml(b.user_name)})</span>
+                <span class="font-medium text-slate-700 shrink-0">${bookingStatusText[b.status] || escapeHtml(b.status)}</span>
+            </div>
+        `).join('');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function createLot(e) {
+    e.preventDefault();
+    try {
+        await api('/api/lots', 'POST', {
+            title: document.getElementById('lot-title').value,
+            description: document.getElementById('lot-desc').value,
+            ingredients: document.getElementById('lot-ingr').value,
+            allergens: document.getElementById('lot-allerg').value,
+            portions: parseInt(document.getElementById('lot-portions').value, 10),
+            price: parseInt(document.getElementById('lot-price').value, 10),
+            pickup_window: document.getElementById('lot-window').value,
+            expires_at: document.getElementById('lot-expires').value,
+        });
+        showToast('Лот опубликован на витрине!', 'success');
+        e.target.reset();
+        loadBizDashboard();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function confirmPickup() {
+    const code = document.getElementById('confirm-code-input').value.trim();
+    if (!code) return showToast('Введите 6-значный код выдачи', 'error');
+    try {
+        const res = await api('/api/business/confirm-code', 'POST', { code });
+        showToast(res.message || 'Выдача подтверждена', 'success');
+        document.getElementById('confirm-code-input').value = '';
+        loadBizDashboard();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function closeBizLot(id) {
+    try {
+        await api(`/api/business/lots/${id}/close`, 'POST');
+        showToast('Лот закрыт', 'info');
+        loadBizDashboard();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+function openComplaintModal(lotId) {
+    if (!currentUser) { openAuthModal(); return; }
+    document.getElementById('complaint-lot-id').value = lotId;
+    document.getElementById('complaint-modal').classList.remove('hidden');
+}
+function closeComplaintModal() { document.getElementById('complaint-modal').classList.add('hidden'); }
+
+async function submitComplaint() {
+    const lot_id = parseInt(document.getElementById('complaint-lot-id').value, 10);
+    const reason = document.getElementById('complaint-reason').value.trim();
+    if (!reason) return showToast('Опишите причину жалобы', 'error');
+    try {
+        await api('/api/complaints', 'POST', { lot_id, reason });
+        closeComplaintModal();
+        document.getElementById('complaint-reason').value = '';
+        showToast('Жалоба отправлена модератору', 'success');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function loadModDashboard() {
+    try {
+        const data = await api('/api/moderator/dashboard');
+        const cEl = document.getElementById('mod-complaints-list');
+        cEl.innerHTML = data.complaints.length === 0
+            ? '<p class="text-sm text-slate-400">Жалоб нет.</p>'
+            : data.complaints.map(c => `
+            <div class="p-3.5 border border-slate-200 rounded-xl flex justify-between items-center gap-3 text-sm bg-slate-50/40">
+                <div>
+                    <p class="font-bold text-slate-900">Лот: «${escapeHtml(c.lot_title)}» (${escapeHtml(c.venue_name)})</p>
+                    <p class="text-xs text-rose-700 mt-0.5 font-medium">Причина: ${escapeHtml(c.reason)}</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Отправил: ${escapeHtml(c.author_name)} • Статус лота: ${escapeHtml(c.lot_status)}</p>
+                </div>
+                ${c.lot_status !== 'blocked'
+                    ? `<button onclick="blockLot(${c.lot_id})" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg transition shrink-0">Заблокировать лот</button>`
+                    : `<span class="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg shrink-0">Заблокирован</span>`}
+            </div>
+        `).join('');
+
+        const lEl = document.getElementById('mod-lots-list');
+        lEl.innerHTML = data.lots.length === 0
+            ? '<p class="text-xs text-slate-400">Лотов пока нет.</p>'
+            : data.lots.map(l => `
+            <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 flex justify-between items-center gap-2">
+                <span><b class="text-slate-500">#${escapeHtml(l.id)}</b> <b class="text-slate-900">${escapeHtml(l.title)}</b> — ${escapeHtml(l.venue_name)} <span class="text-xs text-slate-500">(${escapeHtml(l.status)})</span></span>
+                ${l.status !== 'blocked' ? `<button onclick="blockLot(${l.id})" class="text-xs text-rose-600 hover:underline font-medium shrink-0">Заблокировать</button>` : ''}
+            </div>
+        `).join('');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function blockLot(id) {
+    try {
+        await api(`/api/moderator/lots/${id}/block`, 'POST');
+        showToast('Лот заблокирован модератором', 'info');
+        loadModDashboard();
+        loadLots();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+init();
+</script>
+</body>
+</html>
